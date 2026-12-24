@@ -1,34 +1,39 @@
 scenario: "same thread permission skips second identical command confirmation"
 provider_responses:
-  - '{"goal":"first echo","commands":[{"command":"/bin/echo repeat","purpose":"emit repeat","read_only":true,"target_hosts":[]}],"risk_summary":"read-only","preflight_checks":[],"verification_commands":[],"rollback_commands":[],"requires_root":false,"expected_side_effects":[]}'
+  - '{"goal":"echo two messages","commands":[{"command":"/bin/echo repeat","purpose":"emit repeat","read_only":true,"target_hosts":[]},{"command":"/bin/echo other","purpose":"emit other","read_only":true,"target_hosts":[]}],"risk_summary":"read-only","preflight_checks":[],"verification_commands":[],"rollback_commands":[],"requires_root":false,"expected_side_effects":[]}'
   - "first analysis"
   - '{"goal":"second echo","commands":[{"command":"/bin/echo repeat","purpose":"emit repeat again","read_only":true,"target_hosts":[]}],"risk_summary":"read-only","preflight_checks":[],"verification_commands":[],"rollback_commands":[],"requires_root":false,"expected_side_effects":[]}'
   - "second analysis"
 turns:
-  - input: "run repeat once"
+  - input: "run both commands"
     expected_interrupts:
       - type: confirm_command
         matched_rule: LLM_FIRST_RUN
     resume:
-      decision: "yes"
+      decision: "yes_all"
       latency_ms: 50
+      permissions:
+        allow:
+          - "Bash(/bin/echo repeat)"
+          - "Bash(/bin/echo other)"
     expected:
       command_executed: true
       exit_code: 0
       response_contains:
         - "first analysis"
       runtime_event_sequence:
-        - kind: request
-          phase: requested
-          payload:
-            request_type: confirm_command
-        - kind: request
-          phase: resolved
-          payload:
-            request_type: confirm_command
+        - type: activity
+          phase: waiting_confirm
+          command: "/bin/echo repeat"
+        - type: command
+          phase: result
+          command: "/bin/echo repeat"
+        - type: command
+          phase: result
+          command: "/bin/echo other"
       audit_log_contains:
         - event: confirm_decision
-          decision: "yes"
+          decision: "yes_all"
   - input: "run repeat again"
     expected:
       command_executed: true

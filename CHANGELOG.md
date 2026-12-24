@@ -8,6 +8,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Choosing `Yes` now approves only the current execution. Repeating the same
+  command, including during a repair attempt, requires another confirmation.
+  Only `Yes, don't ask again` saves conversation permissions (#19).
 - Audit hash-chain appends now hold a file lock across tail-hash lookup and
   write, so concurrent LinuxAgent processes do not race each other on
   `~/.linuxagent/audit.log`.
