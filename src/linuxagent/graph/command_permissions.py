@@ -20,11 +20,12 @@ def updated_command_permissions(
     allow_all: bool,
 ) -> tuple[str, ...]:
     existing = tuple(state.get("command_permissions", ()))
+    if not allow_all:
+        return existing
     if not may_whitelist(state, payload) or not conversation_permissions_enabled(command_service):
         return existing
-    candidates = _plan_commands(state) if allow_all else _current_command(state)
     allowed = list(existing)
-    for command in candidates:
+    for command in _plan_commands(state):
         verdict = command_service.classify(command, source=CommandSource.LLM)
         if verdict.level is SafetyLevel.BLOCK or not verdict.can_whitelist:
             continue

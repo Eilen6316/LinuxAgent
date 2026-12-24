@@ -48,9 +48,10 @@ def test_legacy_permission_key_still_matches_exact_argv_shape() -> None:
     assert command_permission_matches("/bin/echo scoped", "/bin/echo scoped extra") is False
 
 
-def test_yes_adds_only_current_command_when_allowed() -> None:
+def test_yes_preserves_existing_permissions_without_adding_current_command() -> None:
     command = "/bin/echo ok"
     state = _confirmable_state(command)
+    state["command_permissions"] = ("/bin/echo previous",)
     payload = build_confirm_payload(state, "audit-1")
     service = _CommandService(
         {
@@ -64,7 +65,7 @@ def test_yes_adds_only_current_command_when_allowed() -> None:
     )
 
     assert updated_command_permissions(state, payload, service, allow_all=False) == (
-        'argv:["/bin/echo","ok"]',
+        "/bin/echo previous",
     )
 
 
@@ -88,7 +89,7 @@ def test_confirm_payload_handles_unparseable_command_tokens_conservatively() -> 
     assert payload["command_head"] is None
 
 
-def test_yes_does_not_duplicate_legacy_permission_shape() -> None:
+def test_yes_all_does_not_duplicate_legacy_permission_shape() -> None:
     command = "/bin/echo ok"
     state = _confirmable_state(command)
     state["command_permissions"] = (command,)
@@ -104,7 +105,7 @@ def test_yes_does_not_duplicate_legacy_permission_shape() -> None:
         }
     )
 
-    assert updated_command_permissions(state, payload, service, allow_all=False) == (command,)
+    assert updated_command_permissions(state, payload, service, allow_all=True) == (command,)
 
 
 def test_yes_all_adds_only_eligible_plan_commands() -> None:
@@ -174,7 +175,7 @@ def test_batch_confirm_command_cannot_enter_permissions() -> None:
         }
     )
 
-    assert updated_command_permissions(state, payload, service, allow_all=False) == ()
+    assert updated_command_permissions(state, payload, service, allow_all=True) == ()
 
 
 def test_destructive_capability_never_enters_permissions() -> None:
@@ -193,7 +194,7 @@ def test_destructive_capability_never_enters_permissions() -> None:
         }
     )
 
-    assert updated_command_permissions(state, payload, service, allow_all=False) == ()
+    assert updated_command_permissions(state, payload, service, allow_all=True) == ()
 
 
 def _confirmable_state(command: str) -> dict[str, object]:

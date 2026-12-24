@@ -195,6 +195,24 @@ async def test_agent_runtime_confirms_and_resumes_llm_command(tmp_path: Path) ->
 
 
 @pytest.mark.integration
+async def test_agent_runtime_asks_again_after_one_time_approval(tmp_path: Path) -> None:
+    command = "/bin/echo repeat"
+    plan = command_plan_json(command)
+    provider = _Provider([plan, "first analysis", plan, "second analysis"])
+    ui = _UI({"decision": "yes", "latency_ms": 1})
+    agent = _agent(tmp_path, provider=provider, ui=ui)
+
+    await agent.run_turn("run once", thread_id="repeat")
+    assert [result.command for result in ui.execution_results] == [command]
+
+    ui.response = {"decision": "no", "latency_ms": 1}
+    await agent.run_turn("run again", thread_id="repeat")
+
+    assert [payload["command"] for payload in ui.interrupts] == [command, command]
+    assert [result.command for result in ui.execution_results] == [command]
+
+
+@pytest.mark.integration
 async def test_agent_runtime_continues_multi_step_plan_after_first_confirm(
     tmp_path: Path,
 ) -> None:
@@ -274,7 +292,7 @@ async def test_agent_runtime_stops_repairing_failed_command_plan_at_limit(
     await agent.run_turn("repair loop", thread_id="runtime-repair-limit")
 
     assert ui.printed == ["failed command analysis"]
-    assert [payload["command"] for payload in ui.interrupts] == ["/bin/false"]
+    assert [payload["command"] for payload in ui.interrupts] == ["/bin/false"] * 3
     repair_prompt = next(
         str(messages[-1].content)
         for messages in provider.complete_messages
